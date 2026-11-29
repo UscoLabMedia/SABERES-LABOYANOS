@@ -10,6 +10,7 @@ const puntosDe=(p,f)=>p.evaluate(f=>__a.Recetas.datos.figuras[f].puntos,f);   //
 async function caso(nombre,opt,celular){ const {p,c}=await T.abrir('alfareria.html#prueba',opt); await p.waitForFunction(()=>window.__a&&__a.game.on,null,{timeout:30000}); console.log('== '+nombre);
   const cdp=celular?await c.newCDPSession(p):null;
   await p.evaluate(()=>{ __a.game.mode='tranquilo'; __a.game.nextOrder=1e9; Object.assign(__a.R,{amasar:.8,modelar:.8,pintar:.8}); });
+  { const b=await p.evaluate(()=>document.querySelector('#optMode [data-v="reloj"]').textContent); T.ok(b==='Con reloj (5 min)','el menú anuncia 5 min en solitario: '+b); }
   const ir=(k,i=0)=>p.evaluate(([k,i])=>{ const s=__a.ST.filter(q=>q.kind===k)[i], m=__a.players[0]; for (const [dx,dz] of [[0,1.35],[0,-1.35],[-1.35,0],[1.35,0],[0,1.8],[-1.8,0],[1.8,0]]){ m.x=s.x+dx; m.z=s.z+dz; if (__a.nearest(m)===s) return true; } return false; },[k,i]);
   const carry=()=>p.evaluate(()=>{ const c=__a.players[0].carry; return c&&(c.fig+':'+c.i); });
   const est=(k,i=0)=>p.evaluate(([k,i])=>{ const s=__a.ST.filter(q=>q.kind===k)[i]; return {state:s.state,espera:s.espera||null,pz:s.pz?s.pz.fig+':'+s.pz.i:null}; },[k,i]);
@@ -119,14 +120,24 @@ async function caso(nombre,opt,celular){ const {p,c}=await T.abrir('alfareria.ht
   { const t0=await p.evaluate(()=>__a.game.t); await p.waitForTimeout(600); const t1=await p.evaluate(()=>__a.game.t); T.ok(t1===t0,'en solo el tiempo no avanza con la receta abierta '+t0+' '+t1); }
   await p.evaluate(()=>{ __a.game.orders.forEach(o=>o.left=1); }); await p.waitForTimeout(300);
   await p.keyboard.press('Escape'); await p.waitForTimeout(300); T.ok(!(await rec()).vis&&await p.evaluate(()=>!__a.game.paused&&document.querySelector('#pause').hidden),'Escape cierra la receta (y no abre la pausa) y el juego sigue');
+  // --- foco del diálogo: entra en la receta, Tab no se escapa y al cerrar vuelve a la tarjeta
+  { await p.evaluate(()=>document.querySelector('#clientes .cli').focus()); await abrir(0);
+    const foco=()=>p.evaluate(()=>{ const a=document.activeElement; return {id:a.id||'',cli:a.classList.contains('cli'),dentro:!!a.closest('#receta'),t:(a.textContent||'').trim().slice(0,16)}; });
+    const f0=await foco(); T.ok(f0.id==='rCerrar'&&f0.dentro,'la receta recibe el foco en «Cerrar»: '+JSON.stringify(f0));
+    await p.keyboard.press('Tab'); const f1=await foco(); T.ok(f1.id==='rCerrar'&&f1.dentro,'Tab se queda dentro de la receta: '+JSON.stringify(f1));
+    await p.keyboard.press('Shift+Tab'); const f2=await foco(); T.ok(f2.id==='rCerrar'&&f2.dentro,'Shift+Tab también se queda dentro: '+JSON.stringify(f2));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(250); const f3=await foco(); T.ok(!(await rec()).vis&&f3.cli&&!f3.dentro,'Escape cierra y devuelve el foco a la tarjeta: '+JSON.stringify(f3)); }
   { const t0=await p.evaluate(()=>__a.game.t); await p.waitForTimeout(500); T.ok(await p.evaluate(t=>__a.game.t>t,t0),'al cerrar, el tiempo vuelve a correr'); }
-  await abrir(1); { const r=await rec(); T.ok(r.vis&&/Chiva/.test(r.t)&&!/Receta del juego/.test(r.nota)&&r.li.some(l=>/Pintar: rojo y azul/.test(l))&&r.li.length===9,'receta de chiva: sin «Receta del juego» y con sus 2 colores '+JSON.stringify(r)); }
+  await p.evaluate(()=>document.querySelectorAll('#clientes .cli')[1].focus()); await abrir(1); { const r=await rec(); T.ok(r.vis&&/Chiva/.test(r.t)&&!/Receta del juego/.test(r.nota)&&r.li.some(l=>/Pintar: rojo y azul/.test(l))&&r.li.length===9,'receta de chiva: sin «Receta del juego» y con sus 2 colores '+JSON.stringify(r));
+    T.ok(r.li[2]==='3. Carrocería · Mesa de modelar'&&r.li[4]==='5. Pegar · Mesa de modelar'&&/Vale 40 puntos/.test(r.nota),'receta de chiva: dice la Mesa y sus 40 puntos '+JSON.stringify(r)); }
   await p.locator('#rCerrar').click(); await p.waitForTimeout(250); T.ok(!(await rec()).vis&&await p.evaluate(()=>!__a.game.paused),'«Cerrar» cierra');
+  T.ok(await p.evaluate(()=>document.activeElement===document.querySelectorAll('#clientes .cli')[1]),'«Cerrar» devuelve el foco a la tarjeta que abrió la receta');
   await abrir(0); await p.evaluate(()=>{ __a.game.orders.length=0; __a.pedir('matera'); }); await p.waitForTimeout(300); T.ok((await rec()).vis&&await p.evaluate(()=>__a.game.on),'si el cliente se va o llega otro con la receta abierta, la ventana no rompe el juego');
   await p.mouse.click(3,3); await p.waitForTimeout(250); T.ok(!(await rec()).vis,'tocar fuera cierra');
   await p.evaluate(()=>{ __a.setCarry(__a.players[0],{type:'pieza',fig:'matera',i:3,q:90}); }); await p.waitForTimeout(300);
   T.ok(await p.evaluate(()=>document.querySelector('#clientes .cli .sig').textContent)==='Secar'&&await p.evaluate(()=>document.querySelector('#clientes .cli .n').textContent)==='4/6','la tarjeta muestra el paso siguiente de la pieza más avanzada (Secar, 4/6)');
-  await abrir(0); { const r=await rec(); T.ok(/^✓/.test(r.li[0])&&/^✓/.test(r.li[2])&&/^4\. Secar/.test(r.li[3]),'receta: hechos con ✓ y el actual resaltado '+JSON.stringify(r.li)); } await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await abrir(0); { const r=await rec(); T.ok(/^✓/.test(r.li[0])&&/^✓/.test(r.li[2])&&/^4\. Secar/.test(r.li[3]),'receta: hechos con ✓ y el actual resaltado '+JSON.stringify(r.li));
+    T.ok(r.li[2]==='✓ Torno'&&r.li[3]==='4. Secar · Secadero'&&/Vale 10 puntos/.test(r.nota)&&/Receta del juego/.test(r.nota),'receta de matera: estación (Secadero) y puntos (10) '+JSON.stringify(r)); } await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   await p.evaluate(()=>{ __a.setCarry(__a.players[0],null); });
   { await L(2); await p.evaluate(()=>{ __a.game.mode='tranquilo'; __a.game.nextOrder=1e9; __a.pedir('matera'); }); await p.waitForTimeout(300); await abrir(0); const t0=await p.evaluate(()=>__a.game.t); await p.waitForTimeout(600); T.ok(await p.evaluate(t=>__a.game.t>t,t0)&&!(await p.evaluate(()=>__a.game.paused)),'con 2 jugadores el tiempo sigue con la receta abierta'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); await L(1); }
   // --- la ventana no se reescribe cada cuadro; pausa con 1 jugador aunque haya sala (anfitrión solo)
@@ -142,6 +153,20 @@ async function caso(nombre,opt,celular){ const {p,c}=await T.abrir('alfareria.ht
   // --- letrero del jugador
   await p.evaluate(()=>{ __a.game.orders.length=0; __a.setCarry(__a.players[0],null); __a.game.paused=false; }); await en('barro'); await pulsar(); await p.waitForTimeout(300);
   T.ok(/sigue Amasar/.test(await p.evaluate(()=>__a.players[0].el.textContent)),'el letrero del jugador dice «sigue Amasar» tras tomar barro: '+await p.evaluate(()=>__a.players[0].el.textContent));
+  // --- avisos honestos: duración real del reloj y final tranquilo que no guarda estrellas
+  { const reloj=()=>p.evaluate(()=>document.querySelector('#optMode [data-v="reloj"]').textContent);
+    await p.evaluate(()=>{ __a.setLob({rol:'host',slot:0,jugadores:[{slot:0},{slot:1}],difundir(){},ir(){}}); document.querySelector('#optMode [data-v="reloj"]').click(); });
+    await p.waitForTimeout(150); T.ok(await reloj()==='Con reloj (3 min)','con 2 jugadores el menú anuncia 3 min: '+await reloj());
+    await p.evaluate(()=>{ __a.setLob(null); document.querySelector('#optMode [data-v="tranquilo"]').click(); });
+    await p.waitForTimeout(150); T.ok(await reloj()==='Con reloj (5 min)','al volver a jugar solo anuncia 5 min: '+await reloj());
+    await p.evaluate(()=>{ __a.setLob({rol:'cliente',slot:1,jugadores:[{slot:0},{slot:1}],enviar(){}}); document.querySelector('#pauseBtn').click(); });
+    await p.waitForTimeout(150); T.ok(await p.evaluate(()=>document.querySelector('#endNow').hidden),'un invitado no ve «Terminar ahora»');
+    await p.evaluate(()=>{ document.querySelector('#resume').click(); __a.setLob(null); }); await p.waitForTimeout(150);
+    const fab0=await p.evaluate(()=>Guardado.progreso().fabrica);
+    await p.evaluate(()=>{ __a.game.mode='tranquilo'; document.querySelector('#pauseBtn').click(); document.querySelector('#endNow').click(); });
+    await p.waitForTimeout(300);
+    const fin=await p.evaluate(()=>({end:!document.querySelector('#end').hidden,txt:document.querySelector('#endText').textContent,stars:document.querySelector('#stars').getAttribute('aria-label'),fab:Guardado.progreso().fabrica}));
+    T.ok(fin.end&&/no se guardan estrellas/.test(fin.txt)&&!/Ganaste ventaja/.test(fin.txt)&&fin.fab===fab0,'el final tranquilo avisa que no guarda estrellas y no toca el progreso: '+JSON.stringify(fin)); }
   T.ok(p.errs.length===0,'sin errores '+JSON.stringify(p.errs)); await c.close(); }
 (async()=>{ await caso('celular horizontal',{viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1},true); await caso('pc',{viewport:{width:1280,height:760}},false); await caso('celular',{viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1},true);
   { const {p}=await T.abrir('alfareria.html?exigir#prueba'); await p.waitForURL(/finca\.html\?nivel=2/,{timeout:15000}).catch(()=>{}); T.ok(/finca\.html\?nivel=2/.test(p.url()),'sin las pistas del taller, vuelve a la exploración: '+p.url()); }

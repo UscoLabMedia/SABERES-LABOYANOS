@@ -148,17 +148,29 @@ function pintaClientes(){ game.orders.forEach(o=>{ const el=$('#clientes').query
   const al=`${figNom(o.fig)}${o.colores?' pintada de '+o.colores.join(' y '):''}, paso ${d.n} de ${d.N}, sigue ${d.sig}. Ver receta`; if (el.getAttribute('aria-label')!==al) el.setAttribute('aria-label',al);
   const i=el.querySelector('.bar i'); if (i) i.style.width=Math.max(0,f)*100+'%'; el.classList.toggle('mid',game.mode==='reloj'&&f<.5&&f>=.25); el.classList.toggle('low',game.mode==='reloj'&&f<.25); }); }
 /* ---------------- Receta completa ---------------- */
-let recId=null, recFig=null, recPausa=false;
+let recId=null, recFig=null, recPausa=false, recFoco=null;
+// Elementos enfocables del diálogo y forma de saber si un elemento puede recuperar el foco.
+const enfocable=el=>!!el&&el.isConnected&&!el.disabled&&el.tabIndex>=0&&el.getClientRects().length>0;
+const focoReceta=()=>[...$('#receta').querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(enfocable);
+// Texto de un paso con su estación cuando el nombre no la dice (p. ej. «Carrocería · Mesa de modelar»); «Torno» no se repite.
+const recPaso=(k,col)=>{ const nom=Recetas.datos.pasos[k]||k, txt=k==='pintar'&&col?'Pintar: '+col.join(' y '):nom, est=NAMES[Recetas.estacion(k)];
+  return est&&est.toLowerCase()!==nom.toLowerCase()?txt+' · '+est:txt; };
 function pintaReceta(){ if (!recFig) return; const F=Recetas.datos.figuras[recFig.fig], b=avance(recFig.fig), cur=b?Math.min(b.i,F.pasos.length-1):0, o=game.orders.find(q=>q.id===recId), col=(o&&o.colores)||recFig.colores;
   pon($('#rTitle'),'textContent',F.nombre+' · receta');
-  pon($('#rPasos'),'innerHTML',F.pasos.map((k,i)=>`<li class="${i<cur?'hecho':i===cur?'actual':''}"${i===cur?' aria-current="step"':''}>${i<cur?'✓ ':(i+1)+'. '}${k==='pintar'&&col?'Pintar: '+col.join(' y '):Recetas.datos.pasos[k]}</li>`).join(''));
-  pon($('#rNota'),'textContent',[F.fuente==='juego'?'Receta del juego':'',players.length===1?'en modo solo el tiempo se detiene':''].filter(Boolean).join(' · ')); }
-function abrirReceta(o){ if (!game.on) return; recId=o.id; recFig={fig:o.fig,colores:o.colores}; pintaReceta(); $('#receta').hidden=false;
+  pon($('#rPasos'),'innerHTML',F.pasos.map((k,i)=>`<li class="${i<cur?'hecho':i===cur?'actual':''}"${i===cur?' aria-current="step"':''}>${i<cur?'✓ ':(i+1)+'. '}${recPaso(k,col)}</li>`).join(''));
+  pon($('#rNota'),'textContent',[F.puntos!=null?'Vale '+F.puntos+' puntos':'',F.fuente==='juego'?'Receta del juego':'',players.length===1?'en modo solo el tiempo se detiene':''].filter(Boolean).join(' · ')); }
+function abrirReceta(o){ if (!game.on) return; if (recId===null) recFoco=document.activeElement; recId=o.id; recFig={fig:o.fig,colores:o.colores}; pintaReceta(); $('#receta').hidden=false;
   if (players.length===1 && !game.paused){ game.paused=true; recPausa=true; } $('#rCerrar').focus(); }
-function cerrarReceta(){ if (recId===null) return; recId=null; recFig=null; $('#receta').hidden=true; if (recPausa){ game.paused=false; recPausa=false; } }
+function cerrarReceta(devolverFoco=true){ if (recId===null) return; recId=null; recFig=null; $('#receta').hidden=true; if (recPausa){ game.paused=false; recPausa=false; }
+  const f=recFoco; recFoco=null;
+  if (devolverFoco){ const volver=enfocable(f)?f:$('#clientes .cli'); if (volver) volver.focus(); } }
 $('#clientes').addEventListener('click',e=>{ const b=e.target.closest('.cli'), o=b&&game.orders.find(q=>String(q.id)===b.dataset.id); if (o) abrirReceta(o); });
-$('#rCerrar').addEventListener('click',cerrarReceta);
+$('#rCerrar').addEventListener('click',()=>cerrarReceta());
 $('#receta').addEventListener('click',e=>{ if (e.target===$('#receta')) cerrarReceta(); });
+// Mientras la receta esté abierta, Tab y Shift+Tab se quedan dentro de su diálogo.
+document.addEventListener('keydown',e=>{ if (e.key!=='Tab'||recId===null) return; const f=focoReceta(); if (!f.length) return;
+  const i=f.indexOf(document.activeElement);
+  if (e.shiftKey ? i<=0 : (i<0||i===f.length-1)){ e.preventDefault(); f[e.shiftKey?f.length-1:0].focus(); } });
 // cliente de esa figura con menos paciencia; una pieza con colores (chiva) solo va a un cliente de esos mismos colores
 function pedidoDe(fig,c){ return game.orders.filter(o=>o.fig===fig&&(!c||!c.colores||mismos(o.colores,c.colores))).sort((a,b)=>a.left-b.left)[0]; }
 
@@ -374,6 +386,8 @@ function mySlot(){ return lob ? lob.slot : 0; }
 function syncStart(){
   const rol=lob?lob.rol:'solo', n=lob?lob.jugadores.length:1;
   $$('#optMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===MODE)); $('#modeRow').hidden = rol==='cliente';
+  // La duración real depende de cuántos juegan: 5 min en solitario, 3 min en equipo.
+  const reloj=$('#optMode [data-v="reloj"]'); if (reloj) reloj.textContent=`Con reloj (${(n<2?R.duracionSolo:R.duracion)/60} min)`;
   const go=$('#goBtn'); go.hidden = rol==='cliente';
   go.disabled = rol==='host' && !lob.code; go.textContent = rol==='host' ? `Empezar con ${n} jugador${n>1?'es':''}` : 'Empezar';
   const lines=['Moverse: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o flechas · acción: <kbd>E</kbd>, <kbd>Espacio</kbd> o <kbd>Enter</kbd> (para amasar, modelar o pintar, mantenla pulsada) · soltar lo que llevas (se pierde): <kbd>G</kbd>, <kbd>X</kbd> o clic derecho<br>Con ratón: clic en el suelo para caminar, clic en una estación para tomar o soltar, mantén el clic para usarla · también con mando'];
@@ -395,7 +409,7 @@ $('#goBtn').addEventListener('click',()=>{
   else begin([yo()]); });
 $('#again').addEventListener('click',()=>{ if (lob && lob.rol==='host'){ lob.ir('alfareria.html'); return; } $('#end').hidden=true; $('#start').hidden=false; syncStart(); });
 $('#nextBtn').addEventListener('click',e=>{ if (lob && lob.rol==='host'){ e.preventDefault(); lob.ir('carrera.html'); } });
-function togglePause(){ if (recId!==null){ cerrarReceta(); return; } game.paused=!game.paused; $('#pause').hidden=!game.paused; if (game.paused) $('#resume').focus(); }
+function togglePause(){ if (recId!==null){ cerrarReceta(); return; } game.paused=!game.paused; $('#pause').hidden=!game.paused; if (game.paused){ $('#endNow').hidden=!!(lob&&lob.rol==='cliente'); $('#resume').focus(); } }
 $('#pauseBtn').addEventListener('click',()=>{ if (game.on) togglePause(); });
 $('#resume').addEventListener('click',togglePause);
 $('#endNow').addEventListener('click',()=>{ $('#pause').hidden=true; game.paused=false; if (lob && lob.rol==='cliente') return; finish(); });
@@ -403,12 +417,14 @@ $('#soundBtn').addEventListener('click',()=>{ S.mute=!S.mute; save(); Sound.init
 $('#waves').style.display=S.mute?'none':'';
 function finish(r){
   if (r){ game.score=r.sc; game.stats=r.st; game.mode=r.mo; }
-  cerrarReceta(); game.on=false; $('#touch').hidden=true; Sound.fast=false; const mult=1+.25*(players.length-1);
+  cerrarReceta(false); game.on=false; $('#touch').hidden=true; Sound.fast=false; const mult=1+.25*(players.length-1);
   if (lob && lob.rol==='host') lob.difundir({t:'fin',r:{sc:game.score,st:game.stats,mo:game.mode}});
   const stars=R.estrellas.filter(x=>game.score>=x*mult).length;
   $('#stars').innerHTML=[0,1,2].map(i=>i<stars?'★':'<span class="off">★</span>').join(''); $('#stars').setAttribute('aria-label',`${stars} de 3 estrellas`);
   $('#results').innerHTML=`<div><b>${game.score}</b><span>puntos</span></div><div><b>${game.stats.piezas}</b><span>piezas entregadas</span></div><div><b>${game.stats.especial}</b><span>de calidad especial</span></div><div><b>${game.stats.perdidos}</b><span>pedidos perdidos</span></div>`;
-  $('#endText').textContent = stars===3 ? 'Taller de maestros: los clientes se fueron contentos con sus piezas. Ganaste ventaja para la trivia.' : stars>=1 ? 'Buen trabajo. Sigan la receta de cada pieza y saquen las piezas del horno a tiempo para subir la calidad.' : 'Se perdieron muchos pedidos. Repartan las estaciones entre todos y sigan la receta de cada pieza.';
+  // En tranquilo no se guardan estrellas: no prometer ventaja y decirlo claramente.
+  const finTxt = stars===3 ? 'Taller de maestros: los clientes se fueron contentos con sus piezas.'+(game.mode==='reloj'?' Ganaste ventaja para la trivia.':'') : stars>=1 ? 'Buen trabajo. Sigan la receta de cada pieza y saquen las piezas del horno a tiempo para subir la calidad.' : 'Se perdieron muchos pedidos. Repartan las estaciones entre todos y sigan la receta de cada pieza.';
+  $('#endText').textContent = finTxt + (game.mode==='tranquilo'?' En modo tranquilo no se guardan estrellas.':'');
   if (game.mode==='reloj'){ PROG.fabrica=Math.max(PROG.fabrica||0,stars); saveProg(); }
   const cli = lob && lob.rol==='cliente'; $('#again').hidden=cli; $('#nextBtn').hidden=cli; $('#waitHost').hidden=!cli;
   $('#end').hidden=false; (cli?$('#end a'):$('#again')).focus(); }

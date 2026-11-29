@@ -2,7 +2,7 @@
 
 Entrega a la otra IA el archivo `saberes-laboyos.zip` (todo el proyecto) y pídele que lea primero este archivo (`docs/CONTINUAR.md`). Está escrito para que pueda seguir sin preguntar lo que ya se decidió.
 
-Última actualización: 26 de noviembre de 2026.
+Última actualización: 28 de noviembre de 2026.
 
 ---
 
@@ -64,6 +64,8 @@ Los niveles 1 (café) y 2 (alfarería) están jugables, de principio a fin:
 Nivel 1: `index.html` (libro) → `finca.html` (exploración) → `cosecha.html` (minijuego) → `oleadas.html` (defensa) → `trivia.html` → regreso al libro con el nivel superado.
 Nivel 2: libro → `finca.html?nivel=2` (el taller, 3 pistas) → `alfareria.html` (fabricación de artesanías) → `carrera.html` (diseña tu chiva y corre) → `trivia.html?nivel=2` → regreso al libro. El taller se despliega en el libro al superar El Café.
 
+**Carrera nueva (28 nov 2026):** `carrera.html` + `carrera.js` ya son el runner automático por carriles (3 carriles, carga frágil de 3 piezas, fichas, paradas que reparan y turbo) con sala de `red.js` para 1 a 4 jugadores: el anfitrión simula y los invitados envían carril y turbo. Conserva `PROG.chiva`, `PROG.carrera` y la tabla `R.estrellas`. El prototipo aislado `carrera-runner.html` se retiró.
+
 | Archivo | Qué hace |
 |---|---|
 | `index.html` | Pantalla de inicio: libro que se abre, mapa de Pitalito con pop-ups. Menú, ajustes, **Mi progreso** (perfiles y código de respaldo) y progreso del recorrido. En el ZIP ya trae `<!doctype html>` y `<meta charset>` al inicio, listo para GitHub Pages. |
@@ -77,8 +79,8 @@ Nivel 2: libro → `finca.html?nivel=2` (el taller, 3 pistas) → `alfareria.htm
 | `red.js` | Salas en red con PeerJS: `Red.sala(contenedor, opciones)` arma la pantalla de sala (Solo, Crear sala, Unirme). Modelo: el anfitrión simula; los invitados envían controles y reciben el estado a 15 Hz. |
 | `config.js` | Datos de Supabase y del servidor PeerJS. |
 | `alfareria.html` | Minijuego del Nivel 2 (1 a 4 jugadores en red): mina → amasado → torno o mesa de chivas → secadero (toldo contra la lluvia) → horno con leña → pintura → puesto de la feria. Si no amasas el barro, la pieza se rajará en el horno; si el horno se pasa, se quema. Reglas en el objeto `R`. Gancho `window.__a` con `#prueba`. |
-| `carrera.html` | Carrera de chivas del Nivel 2: pantalla de diseño (trompa, cuerpo, franja, letrero, carga; se guarda en `PROG.chiva`) y carrera de 3 vueltas por «La Ruta de la Chiva», con turbo; solo = 3 chivas de la máquina. Gancho `window.__r`. |
-| `estaciones.js` | Motor común de los minijuegos de estaciones: entrada de un solo botón de Acción (tocar = tomar; mantener = usar) y Soltar en teclado, ratón, mando y celular, control de invitados por red, letreros sin encimarse y botón de Acción. Lo usan `cosecha.html`, `alfareria.html` y `carrera.html`. |
+| `carrera.html` + `carrera.js` | Carrera de chivas del Nivel 2 (1 a 4 jugadores en red): pantalla de diseño (trompa, cuerpo, franja, letrero, carga; se guarda en `PROG.chiva`) y carrera automática por 3 carriles: Pitalito → Laguna Guaitipán → San Agustín → Isnos → Saladoblanco → Pitalito. Carga frágil de 3 piezas, fichas de barro, paradas que reparan, turbo, teclado, mando y táctil. Objetos deterministas: nunca bloquean los 3 carriles. En red el anfitrión simula y los invitados envían carril y turbo. Gancho `window.__r` con `#prueba`. |
+| `estaciones.js` | Motor común de los minijuegos de estaciones: entrada de un solo botón de Acción (tocar = tomar; mantener = usar) y Soltar en teclado, ratón, mando y celular, control de invitados por red, letreros sin encimarse y botón de Acción. Lo usan `cosecha.html` y `alfareria.html`. |
 | `tests/` | Pruebas con Playwright (`node tests/<nombre>.js`; ayudas en `tests/lib.js`): `orden`, `trivia_nivel`, `explora`, `cosecha_regresion`, `alfareria`, `carrera`, `mapa_nivel2`, `contenido2`, `tactil_sonido`. Necesitan Chrome del sistema y three.js local (`THREE_JS=ruta`). |
 | `data/nivel2.json`, `data/trivia2.json` | Diálogos, pistas, cierre y 15 preguntas del Nivel 2, cada una con su fuente. Datos verificados en `docs/nivel2-fuentes.md`. |
 | `data/nivel1.json` | Diálogos y pistas de la finca (editable por docentes). |
@@ -87,7 +89,7 @@ Nivel 2: libro → `finca.html?nivel=2` (el taller, 3 pistas) → `alfareria.htm
 | `docs/ideas.md` | Ideas anotadas. |
 | `propuesta-personaje.html`, `personaje-propuesta*.png` | Bocetos del personaje. No son parte del juego. |
 
-**Orden de carga de scripts en cada página:** `config.js` → `guardado.js` → three.js → peerjs (solo cosecha y oleadas) → `papel.js` → `muneco.js` → `red.js`.
+**Orden de carga de scripts en cada página:** `config.js` → `guardado.js` → three.js → peerjs (almacén, oleadas, fabricación y carrera) → `papel.js` → `muneco.js` → `red.js`.
 
 **Ganchos de prueba:** `cosecha.html#prueba` expone `window.__c` y `oleadas.html#prueba` expone `window.__o`, para simular el juego desde la consola o Playwright.
 
@@ -104,6 +106,7 @@ Nivel 2: libro → `finca.html?nivel=2` (el taller, 3 pistas) → `alfareria.htm
   - Ratón en cosecha (clic en cafeto → canasto) y en oleadas (clic → golpe hacia el puntero).
   - Elección libre de minijuegos con la finca completa.
   - Salas de 2 equipos en cosecha y oleadas (con un servidor PeerJS local).
+  - Carrera: `node tests/carrera.js` (33 comprobaciones, incluye red del anfitrión e invitado, paisajes, letreros y turbo) y `node tests/usabilidad.js carrera` (0 problemas en vertical, horizontal y PC).
 - **No se ha probado:**
   - Supabase real.
   - Mandos.
@@ -124,6 +127,7 @@ Nivel 2: libro → `finca.html?nivel=2` (el taller, 3 pistas) → `alfareria.htm
    - Nombres del mapa del libro.
 3. **Llevar el personaje 3D al libro (`index.html`):** los muñecos del mapa siguen siendo recortes planos. Mostrar el atuendo ganado.
 4. ~~Nivel 2: La Alfarería~~ **hecho en la rama** (falta validar contenidos con un docente y probar la red entre celulares reales; diseño en `docs/superpowers/specs/2026-11-27-nivel2-alfareria-design.md`, plan en `docs/superpowers/plans/`, datos en `docs/nivel2-fuentes.md`). ). Luego **Nivel 3: Los Caballos**, con el mismo ciclo: exploración, minijuego de oficio, oleadas con amenazas propias y trivia. Reusar `muneco.js`, `red.js` y `guardado.js`, y el patrón de `cosecha.html` y `oleadas.html` (snapshot del anfitrión y `clientFrame` en los invitados).
+4b. ~~Runner de la carrera~~ **hecho (28 nov 2026):** `carrera.html` ya es el runner por carriles con sala de `red.js` (anfitrión simula, invitado envía carril y turbo; estado a 15 Hz). Falta probarlo en celular real y con estudiantes, y validar con un docente el orden de paradas del Anillo.
 5. **Niveles 3 y 4**, después.
 6. **Comunidad, sala del moderador y archivo fotográfico** (ver sección 2), probablemente sobre Supabase (Auth + Storage).
 7. **Proyecto aparte (no mezclar):** juego para un programa de Comunicación Social y Periodismo, donde los niveles son asignaturas y el jugador elige a qué clase entrar.
