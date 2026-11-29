@@ -153,49 +153,64 @@ function strip(offset, width, y, mat, dash = false, dashLen = 3, gapLen = 5){
 /* ---------------- Decorado de papel ---------------- */
 const cache = {};
 const cut = (k,w,h,fn,edge) => cache[k] || (cache[k] = cutout(w,h,fn,edge));
-function signTex(title, sub, bg = '#efe3c6', fg = '#2a1c11'){
-  const c = mk(1024,256), g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0,0,1024,256);
-  g.strokeStyle = '#6b4224'; g.lineWidth = 15; g.strokeRect(8,8,1008,240);
+// El lienzo se dibuja con la proporción del tablero (ratio = ancho/alto) para que el texto no salga estirado.
+function signTex(title, sub, bg = '#efe3c6', fg = '#2a1c11', ratio = 4){
+  const W = 1024, H = Math.round(W / ratio);
+  const c = mk(W,H), g = c.getContext('2d'), marco = Math.max(6, H * .058);
+  g.fillStyle = bg; g.fillRect(0,0,W,H);
+  g.strokeStyle = '#6b4224'; g.lineWidth = marco;
+  g.strokeRect(marco*.55, marco*.55, W - marco*1.1, H - marco*1.1);
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '800 108px "Alegreya SC", Georgia, serif'; g.fillText(title, 512, sub ? 103 : 128);
-  if (sub){ g.font = 'italic 600 42px Alegreya, Georgia, serif'; g.fillStyle = '#6b5640'; g.fillText(sub, 512, 204); }
+  g.font = `800 ${Math.round(H*.42)}px "Alegreya SC", Georgia, serif`; g.fillText(title, W/2, sub ? H*.4 : H*.5);
+  if (sub){ g.font = `italic 600 ${Math.round(H*.164)}px Alegreya, Georgia, serif`; g.fillStyle = '#6b5640'; g.fillText(sub, W/2, H*.8); }
   return texFrom(c);
 }
 const SIGNS = [];
 // Letreros: 'portal' va cruzado sobre la vía y mira a la chiva que llega; 'zona' va a un lado y mira a la vía.
-function signMesh(tex, w, h, s, lat, y, tipo = 'portal'){
+// `postes` (alto en metros) le añade los dos postes pegados al tablero: el letrero queda de una sola pieza.
+function signMesh(tex, w, h, s, lat, y, tipo = 'portal', postes = 0){
   const mat = new THREE.MeshStandardMaterial({ map:tex, side:THREE.DoubleSide, roughness:.92, metalness:0 });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), mat);
   const p = sample(s, lat);
-  let rotY;
+  let rotY, normal;
   if (tipo === 'portal'){
     const T = curve.getTangentAt(clamp(s / LEN, 0, 1), U[0]);
     rotY = Math.atan2(-T.x, -T.z);          // normal opuesta al avance: se lee al llegar
-    p.addScaledVector(T, -.7);              // delante del travesaño del portal
+    normal = new THREE.Vector3(-T.x, 0, -T.z).normalize();
+    p.addScaledVector(T, -.3);              // apenas delante de los postes del portal
   } else {
     const rr = rightAt(s), dir = lat < 0 ? 1 : -1;
     rotY = Math.atan2(rr.x * dir, rr.z * dir);   // normal hacia la carretera
+    normal = new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
+    if (postes) p.addScaledVector(normal, .19); // el tablero va justo delante de sus postes
+  }
+  if (postes){
+    const lado = new THREE.Vector3(Math.cos(rotY), 0, -Math.sin(rotY)), sep = Math.max(.45, w/2 - .18);
+    [-sep, sep].forEach(x => {
+      const post = boxMesh(.32, postes, .32, paperMat('#8a5a32'));
+      post.position.copy(p).addScaledVector(lado, x).addScaledVector(normal, -.19);
+      post.position.y = -.1; scene.add(post);
+    });
   }
   m.position.set(p.x, y, p.z); m.rotation.y = rotY; m.castShadow = true;
   m.userData.s = s; m.userData.tipo = tipo; SIGNS.push(m); scene.add(m); return m;
 }
 function gate(stop){
   const isEnd = stop.kind === 'finish';
-  const g = new THREE.Group(); g.position.copy(sample(stop.s,0)); g.rotation.y = -headingAt(stop.s);
-  const side = R.anchoVia/2 + 1.25;
+  // rotation.y = headingAt alinea el eje X del grupo con el ancho de la vía (antes iba girado y los postes caían en diagonal).
+  const g = new THREE.Group(); g.position.copy(sample(stop.s,0)); g.rotation.y = headingAt(stop.s);
+  const side = R.anchoVia/2 + 1.25, alto = 5.35;
   [-side, side].forEach(x => {
-    const post = boxMesh(.42,5.35,.42,paperMat(isEnd ? '#2a1c11' : '#8a5a32'));
+    const post = boxMesh(.42, alto, .42, paperMat(isEnd ? '#2a1c11' : '#8a5a32'));
     post.position.x = x; g.add(post);
-    const cap = boxMesh(.62,.28,.62,paperMat('#d9ae55')); cap.position.set(x,5.35,0); g.add(cap);
   });
-  if (isEnd){
-    const bar = boxMesh(side*2+.6,.42,.42,paperMat('#f6eedb'));
-    bar.position.y = 4.75; g.add(bar);
-  }
   scene.add(g);
-  signMesh(signTex(isEnd ? 'META' : stop.name, isEnd ? 'Pitalito · La Ruta de la Chiva' : 'Anillo Turístico del Sur', isEnd ? '#f6eedb' : '#efe3c6'),
-    isEnd ? 10 : 9.4, isEnd ? 2.25 : 1.75, stop.s, 0, isEnd ? 6.4 : 5.55, 'portal');
+  // El tablero se clava sobre los dos postes: cubre todo el ancho del portal y se apoya en sus puntas.
+  const ancho = side*2 + .5, altoTab = isEnd ? 2.3 : 1.9, yBorde = 4.6;
+  signMesh(signTex(isEnd ? 'META' : stop.name,
+    isEnd ? 'Pitalito · La Ruta de la Chiva' : 'Anillo Turístico del Sur',
+    isEnd ? '#f6eedb' : '#efe3c6', '#2a1c11', ancho/altoTab),
+    ancho, altoTab, stop.s, 0, yBorde + altoTab/2, 'portal');
   if (isEnd) checker(stop.s - 1.2);
 }
 function checker(s){
@@ -613,7 +628,9 @@ for (let i=0;i<100;i++){
 ZONES.forEach(z => {
   const a = zonaIni(z.id), b = zonaFin(z.id);
   const sSign = Math.min(b-18, a + 34);
-  signMesh(signTex(z.nombre, 'Anillo Turístico del Sur · Huila'), 7.6, 1.45, sSign, -9.4, 2.35, 'portal');
+  // Cartel de pie a un lado de la vía: dos postes y el tablero clavado encima, todo de una pieza.
+  signMesh(signTex(z.nombre, 'Anillo Turístico del Sur · Huila', '#efe3c6', '#2a1c11', 7.6/1.5),
+    7.6, 1.5, sSign, -9.4, 2.6, 'zona', 2.9);
 });
 // Manchas de cultivo y lomas para que el valle no se vea plano.
 for (let i=0;i<20;i++){

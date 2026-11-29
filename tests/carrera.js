@@ -83,16 +83,32 @@ const solapan = (a,b) => Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))
        else { const r=new V(-tg.z,0,tg.x); if(Math.abs(n.dot(r))<0.985) malos.push('zona '+s.toFixed(0)); }
      });
      const colores=a.ZONES.map(z=>{ a.updateZone(1,z.to*a.LEN-1); return a.scene.background.getHexString(); });
+     // Cada letrero debe ir clavado en sus dos postes (no tres piezas sueltas)
+     const postes=[];
+     a.scene.traverse(o=>{ if(o.isMesh&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height>=2) postes.push(o); });
+     const sueltos=[];
+     a.SIGNS.forEach(m=>{
+       m.updateWorldMatrix(true,false);
+       const w=m.geometry.parameters.width, borde=m.position.y-m.geometry.parameters.height/2;
+       let clavados=0;
+       postes.forEach(o=>{
+         o.parent.updateWorldMatrix(true,false);
+         const p=o.position.clone().applyMatrix4(o.parent.matrixWorld), lp=m.worldToLocal(p.clone());
+         if(Math.abs(lp.x)<=w/2 && lp.z<0 && lp.z>-.6 && p.y<=borde+.02 && p.y+o.geometry.parameters.height>=borde) clavados++;
+       });
+       if(clavados<2) sueltos.push(m.userData.tipo+' '+m.userData.s.toFixed(0)+' postes:'+clavados);
+     });
      a.reset(); a.begin(); a.game.countdown=0; a.step(1/60);
      a.player.s=a.LEN*.1; a.player.lat=0; a.player.lane=0; a.player.speed=a.R.velBase; a.step(1/60);
      const s0=a.player.oS, s1=a.player.s, medio=(s0+s1)/2;
      const P=a.sample(medio,0,new V());
      a.renderCars(.5); const d0=P.distanceTo(a.player.group.position);
      a.renderCars(1); const d1=P.distanceTo(a.player.group.position);
-     return {zonas,malos,colores,signs:a.SIGNS.length,interp:{s0,s1,d0,d1}};
+     return {zonas,malos,colores,signs:a.SIGNS.length,postes:postes.length,sueltos,interp:{s0,s1,d0,d1}};
    });
    T.ok(pais.zonas.length===5&&pais.zonas.every(z=>z.props>=20),'las 5 zonas tienen paisaje propio '+JSON.stringify(pais.zonas));
    T.ok(pais.signs>=10&&pais.malos.length===0,'los letreros miran a la chiva y no salen al revés '+JSON.stringify(pais.malos));
+   T.ok(pais.sueltos.length===0&&pais.postes>=20,'cada letrero va clavado en sus dos postes, de una sola pieza '+JSON.stringify(pais.sueltos));
    T.ok(new Set(pais.colores).size===5,'el cielo cambia en cada zona '+JSON.stringify(pais.colores));
    T.ok(pais.interp.d0<0.05&&pais.interp.d1>0.1,'la chiva se dibuja interpolada y no tiembla '+JSON.stringify(pais.interp));
    await p.evaluate(()=>{ __r.player.turbo=0; __r.player.fuel=2; __r.updateHUD(); });
