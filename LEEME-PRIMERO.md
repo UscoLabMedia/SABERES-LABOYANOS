@@ -2,7 +2,7 @@
 
 Entrega a la otra IA el archivo `saberes-laboyos.zip` (todo el proyecto) y pídele que lea primero este archivo (`docs/CONTINUAR.md`). Está escrito para que pueda seguir sin preguntar lo que ya se decidió.
 
-Última actualización: 27 de noviembre de 2026.
+Última actualización: 28 de noviembre de 2026.
 
 **Estado al día (qué está hecho, qué falta y reglas de trabajo): lee también `progress.md`.**
 
@@ -80,8 +80,8 @@ Nivel 2: libro → `finca.html?nivel=2` (el taller, 3 pistas) → `alfareria.htm
 | `red.js` | Salas en red con PeerJS: `Red.sala(contenedor, opciones)` arma la pantalla de sala (Solo, Crear sala, Unirme). Modelo: el anfitrión simula; los invitados envían controles y reciben el estado a 15 Hz. |
 | `config.js` | Datos de Supabase y del servidor PeerJS. |
 | `alfareria.html` + `alfareria.js` | Minijuego del Nivel 2 (1 a 4 jugadores en red) por **pedidos con receta**: llegan clientes (muñecos NPC) que piden Chiva, Frutero, Jarrón o Matera; cada figura sigue su receta (barro → amasado → torno o mesa → secadero → horno → pintura → mostrador; la chiva con carrocería + carga pegadas y 2 colores a pintar). Taller en 3 columnas, sin leña, lluvia ni toldo; el horno arranca solo y la pieza se quema si no la sacas. Pieza sin cliente queda en la repisa del Mostrador. El JS vive en `alfareria.js`; recetas en `recetas.js` (lógica pura) y `data/recetas2.json` (datos; frutero, jarrón y matera dicen «Receta del juego»). Gancho `window.__a` con `#prueba` (snapshot, applySnapshot, pedir, setCarry, reset, begin, setLob). |
-| `carrera.html` | Carrera de chivas del Nivel 2: pantalla de diseño (trompa, cuerpo, franja, letrero, carga; se guarda en `PROG.chiva`) y carrera de 3 vueltas por «La Ruta de la Chiva», con turbo; solo = 3 chivas de la máquina. Gancho `window.__r`. |
-| `estaciones.js` | Motor común de los minijuegos de estaciones: entrada de un solo botón de Acción (tocar = tomar; mantener = usar) y Soltar en teclado, ratón, mando y celular, control de invitados por red, letreros sin encimarse y botón de Acción. Lo usan `cosecha.html`, `alfareria.html` y `carrera.html`. |
+| `carrera.html` + `carrera.js` | Carrera de chivas del Nivel 2 (1 a 4 jugadores en red): pantalla de diseño (trompa, cuerpo, franja, letrero, carga; se guarda en `PROG.chiva`) y carrera automática por 3 carriles: Pitalito → Laguna Guaitipán → San Agustín → Isnos → Saladoblanco → Pitalito. Carga frágil de 3 piezas, bidones de combustible que llenan un tanque de 5 (el turbo gasta el tanque entero y acelera ×1.8), paradas que reparan, teclado, mando y táctil. Objetos deterministas: nunca bloquean los 3 carriles. En red el anfitrión simula y los invitados envían carril y turbo (`red.js`, estado a 15 Hz). Gancho `window.__r` con `#prueba`. |
+| `estaciones.js` | Motor común de los minijuegos de estaciones: entrada de un solo botón de Acción (tocar = tomar; mantener = usar) y Soltar en teclado, ratón, mando y celular, control de invitados por red, letreros sin encimarse y botón de Acción. Lo usan `cosecha.html` y `alfareria.html`. |
 | `tests/` | Pruebas con Playwright (`node tests/<nombre>.js`; ayudas en `tests/lib.js`): `orden`, `trivia_nivel`, `explora`, `cosecha_regresion`, `alfareria`, `alfareria_red`, `recetas`, `carrera`, `mapa_nivel2`, `contenido2`, `tactil_sonido`. Necesitan Chrome del sistema y three.js local (`THREE_JS=ruta`). |
 | `data/nivel2.json`, `data/trivia2.json` | Diálogos, pistas, cierre y 15 preguntas del Nivel 2, cada una con su fuente. Datos verificados en `docs/nivel2-fuentes.md`. |
 | `data/nivel1.json` | Diálogos y pistas de la finca (editable por docentes). |
