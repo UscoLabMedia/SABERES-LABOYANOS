@@ -86,6 +86,7 @@ Nivel 2: libro → `finca.html?nivel=2` (el taller, 3 pistas) → `alfareria.htm
 | `data/nivel2.json`, `data/trivia2.json` | Diálogos, pistas, cierre y 15 preguntas del Nivel 2, cada una con su fuente. Datos verificados en `docs/nivel2-fuentes.md`. |
 | `data/nivel1.json` | Diálogos y pistas de la finca (editable por docentes). |
 | `data/trivia1.json` | Banco de preguntas (editable por docentes). |
+| `docs/nivel4-fuentes.md` | Fuentes del Nivel 4 (música y danza): artículo de *La Nación* sobre Lolita Olave (28 nov 2026, fuente única, atribuir), qué se puede usar, qué no y qué falta confirmar. |
 | `docs/guardado.md` | Cómo funcionan las cuentas y partidas, cómo activar Supabase y la red. |
 | `docs/supabase.sql` | SQL de la tabla `partidas`, sus permisos y reglas de seguridad. |
 | `assets/` y `arte/texturas/` | Texturas horneadas de la mesa de madera y la portada de cuero del libro (≈800 KB), y el generador para rehacerlas. Ver `arte/texturas/README.md`. |

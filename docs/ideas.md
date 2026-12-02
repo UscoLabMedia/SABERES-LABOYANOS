@@ -20,6 +20,8 @@ En la defensa del cafetal (oleadas) y en las estaciones de la cosecha, el ratón
 
 ## Etapa final: Festival del Bambuco y Reinado (anotado el 2026-11-26)
 
+> Fuentes del nivel (danza y música): `docs/nivel4-fuentes.md`. Primera fuente: artículo «Lolita y la maestra vida», *La Nación*, 28 nov 2026 (Lolita Olave y las escuelas de danza del Valle de Laboyos). Falta una segunda fuente y las del bambuco y el sanjuanero.
+
 Solo anotado. Sin diseño ni código todavía.
 
 - Es la **etapa final** del juego. Reúne todo lo aprendido en los niveles anteriores.

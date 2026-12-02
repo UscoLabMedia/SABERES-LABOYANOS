@@ -7,7 +7,7 @@ Léelo junto con `LEEME-PRIMERO.md`. Rama de trabajo: `ccr-2b9646ac-ks35za`. **`
 - **Merge a `main` solo con permiso explícito del usuario** (`git push origin HEAD:main`, avance rápido).
 - Diseño nuevo → propuesta/boceto en PNG antes de construir. Arreglos pequeños: directo, con prueba que falle antes y pase después.
 - **Siempre, en horizontal:** pantalla completa disponible y nada encimado. Ver `CLAUDE.md`. `tests/usabilidad.js` lo exige.
-- Datos históricos del juego: solo los verificados en `docs/nivel2-fuentes.md` (lo leen estudiantes y docentes).
+- Datos históricos del juego: solo los verificados en `docs/nivel2-fuentes.md` y `docs/nivel4-fuentes.md` (lo leen estudiantes y docentes). Lo de una sola fuente se atribuye («según …»).
 
 ## Hecho
 - **Libro y mesa:** libro realista (fases 1–4: mesa de madera carbón, portada de cuero, páginas curvas con costura, luz de lámpara, polvo, viñeta). Sombras ajustadas por rendimiento.
